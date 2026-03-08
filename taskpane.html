@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mail Assistant</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #13161e;
+    --surface2: #1a1e2a;
+    --border: #252a38;
+    --accent: #4f7cff;
+    --accent2: #a78bfa;
+    --danger: #ff4f6a;
+    --warn: #ffb347;
+    --success: #4fffb0;
+    --text: #e8eaf2;
+    --muted: #6b7190;
+    --font: 'Syne', sans-serif;
+    --mono: 'DM Mono', monospace;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    min-height: 100vh;
+    padding: 16px;
+    font-size: 13px;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: radial-gradient(ellipse at 10% 10%, rgba(79,124,255,0.07) 0%, transparent 60%),
+                radial-gradient(ellipse at 90% 90%, rgba(167,139,250,0.05) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap { position: relative; z-index: 1; }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo-icon {
+    width: 26px; height: 26px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; flex-shrink: 0;
+  }
+
+  .logo-text { font-size: 14px; font-weight: 800; letter-spacing: -0.3px; }
+  .logo-sub { font-size: 10px; color: var(--muted); font-family: var(--mono); margin-top: 1px; }
+
+  /* Mail info */
+  .mail-info {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+
+  .mail-info-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 4px;
+    align-items: baseline;
+  }
+
+  .mail-info-label {
+    font-size: 10px;
+    color: var(--muted);
+    font-family: var(--mono);
+    width: 42px;
+    flex-shrink: 0;
+  }
+
+  .mail-info-val {
+    font-size: 12px;
+    color: var(--text);
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Analyze button */
+  .analyze-btn {
+    width: 100%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none;
+    border-radius: 10px;
+    padding: 11px;
+    color: white;
+    font-family: var(--font);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    margin-bottom: 14px;
+  }
+
+  .analyze-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(79,124,255,0.4); }
+  .analyze-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  /* Result card */
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 10px;
+    border-left: 3px solid var(--border);
+    display: none;
+    animation: fadeUp 0.3s ease both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .result-card.spam { border-left-color: var(--danger); }
+  .result-card.reply { border-left-color: var(--warn); }
+  .result-card.normal { border-left-color: var(--success); }
+  .result-card.show { display: block; }
+
+  .result-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-family: var(--mono);
+    font-weight: 500;
+    padding: 3px 9px;
+    border-radius: 6px;
+    margin-bottom: 8px;
+  }
+
+  .result-badge.spam { background: rgba(255,79,106,0.15); color: var(--danger); }
+  .result-badge.reply { background: rgba(255,179,71,0.15); color: var(--warn); }
+  .result-badge.normal { background: rgba(79,255,176,0.15); color: var(--success); }
+
+  .result-reason {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.6;
+    margin-bottom: 8px;
+    font-family: var(--mono);
+  }
+
+  .result-summary {
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--text);
+    background: var(--surface2);
+    border-radius: 7px;
+    padding: 10px;
+    margin-bottom: 10px;
+  }
+
+  /* Action buttons */
+  .action-row {
+    display: flex;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 12px;
+    font-family: var(--font);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .btn:hover { color: var(--text); border-color: var(--accent); }
+  .btn.danger:hover { color: var(--danger); border-color: var(--danger); }
+  .btn.primary {
+    background: rgba(79,124,255,0.15);
+    border-color: rgba(79,124,255,0.3);
+    color: var(--accent);
+  }
+  .btn.primary:hover { background: rgba(79,124,255,0.25); }
+
+  /* Draft area */
+  .draft-area {
+    display: none;
+    margin-top: 10px;
+  }
+
+  .draft-area.show { display: block; }
+
+  .draft-label {
+    font-size: 10px;
+    color: var(--muted);
+    font-family: var(--mono);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .draft-text {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 10px;
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--text);
+    font-family: var(--mono);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .copy-success {
+    color: var(--success);
+    font-size: 11px;
+    font-family: var(--mono);
+    margin-top: 6px;
+    display: none;
+  }
+
+  /* Loading */
+  .loading {
+    display: none;
+    text-align: center;
+    padding: 20px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  .loading.show { display: block; }
+
+  .dots {
+    display: inline-flex;
+    gap: 4px;
+    margin-left: 6px;
+  }
+
+  .dots span {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: dot 1.4s ease-in-out infinite;
+  }
+
+  .dots span:nth-child(2) { animation-delay: 0.2s; }
+  .dots span:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes dot {
+    0%, 80%, 100% { transform: scale(0.5); opacity: 0.3; }
+    40% { transform: scale(1); opacity: 1; }
+  }
+
+  /* No mail state */
+  .empty {
+    text-align: center;
+    padding: 30px 16px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.7;
+  }
+
+  .empty .icon { font-size: 28px; margin-bottom: 10px; }
+
+  ::-webkit-scrollbar { width: 3px; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div class="logo-icon">✦</div>
+    <div>
+      <div class="logo-text">Mail Assistant</div>
+      <div class="logo-sub">KI-gestützte Analyse</div>
+    </div>
+  </div>
+
+  <div id="mailInfo" class="mail-info" style="display:none">
+    <div class="mail-info-row">
+      <span class="mail-info-label">Von</span>
+      <span class="mail-info-val" id="infoFrom">—</span>
+    </div>
+    <div class="mail-info-row">
+      <span class="mail-info-label">Betreff</span>
+      <span class="mail-info-val" id="infoSubject">—</span>
+    </div>
+  </div>
+
+  <div id="emptyState" class="empty">
+    <div class="icon">📬</div>
+    Öffne eine E-Mail in Outlook<br>und klicke auf "Analysieren"
+  </div>
+
+  <button class="analyze-btn" id="analyzeBtn" onclick="analyze()">
+    ✦ E-Mail analysieren
+  </button>
+
+  <div class="loading" id="loading">
+    KI analysiert
+    <div class="dots"><span></span><span></span><span></span></div>
+  </div>
+
+  <div class="result-card" id="resultCard">
+    <div class="result-badge" id="resultBadge"></div>
+    <div class="result-reason" id="resultReason"></div>
+    <div class="result-summary" id="resultSummary"></div>
+    <div class="action-row" id="actionRow"></div>
+    <div class="draft-area" id="draftArea">
+      <div class="draft-label">✍️ Antwort-Entwurf</div>
+      <div class="draft-text" id="draftText"></div>
+      <div class="copy-success" id="copySuccess">✓ In Zwischenablage kopiert!</div>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentItem = null;
+let currentDraft = '';
+
+Office.onReady(function(info) {
+  if (info.host === Office.HostType.Outlook) {
+    loadCurrentMail();
+  }
+});
+
+function loadCurrentMail() {
+  currentItem = Office.context.mailbox.item;
+  if (!currentItem) return;
+
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('mailInfo').style.display = 'block';
+  document.getElementById('infoFrom').textContent =
+    currentItem.from ? (currentItem.from.displayName || currentItem.from.emailAddress) : '—';
+  document.getElementById('infoSubject').textContent = currentItem.subject || '(kein Betreff)';
+}
+
+async function analyze() {
+  if (!currentItem) {
+    loadCurrentMail();
+    if (!currentItem) {
+      alert('Bitte öffne zuerst eine E-Mail.');
+      return;
+    }
+  }
+
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+
+  document.getElementById('loading').classList.add('show');
+  document.getElementById('resultCard').classList.remove('show');
+  document.getElementById('draftArea').classList.remove('show');
+
+  // Get mail body
+  currentItem.body.getAsync(Office.CoercionType.Text, async function(result) {
+    const body = result.value ? result.value.substring(0, 1500) : '';
+    const from = currentItem.from ? (currentItem.from.displayName + ' <' + currentItem.from.emailAddress + '>') : 'Unbekannt';
+    const subject = currentItem.subject || '(kein Betreff)';
+
+    try {
+      const response = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "claude-sonnet-4-20250514",
+          max_tokens: 1000,
+          messages: [{
+            role: "user",
+            content: `Analysiere diese E-Mail und antworte NUR mit JSON. Kein Text, keine Backticks.
+
+JSON-Format:
+{
+  "category": "spam" | "reply" | "normal",
+  "reason": "Kurze Begründung auf Deutsch (max 12 Wörter)",
+  "summary": "Kurze Zusammenfassung auf Deutsch (max 25 Wörter)",
+  "replyDraft": "Höflicher Antwort-Entwurf auf Deutsch falls reply, sonst null"
+}
+
+Spam = Pillen/Apotheke ohne Rezept, Gewinnversprechen, dubiose Finanzangebote, gefälschte Warnungen, Potenzmittel, Kreditangebote von Unbekannten, zu gut um wahr zu sein.
+reply = echte Anfragen, persönliche Mails, geschäftliche Mails die eine Reaktion brauchen.
+normal = Bestellbestätigungen, Newsletters von bekannten Marken, automatische Benachrichtigungen.
+
+Von: ${from}
+Betreff: ${subject}
+Inhalt: ${body}`
+          }]
+        })
+      });
+
+      const data = await response.json();
+      const text = data.content.map(i => i.text || '').join('');
+      const clean = text.replace(/```json|```/g, '').trim();
+      const result2 = JSON.parse(clean);
+
+      showResult(result2, from, subject);
+    } catch(e) {
+      document.getElementById('loading').classList.remove('show');
+      btn.disabled = false;
+      alert('Fehler bei der Analyse. Bitte erneut versuchen.');
+    }
+  });
+}
+
+function showResult(r, from, subject) {
+  document.getElementById('loading').classList.remove('show');
+
+  const card = document.getElementById('resultCard');
+  const badge = document.getElementById('resultBadge');
+  const reason = document.getElementById('resultReason');
+  const summary = document.getElementById('resultSummary');
+  const actions = document.getElementById('actionRow');
+
+  const icons = { spam: '🗑️', reply: '⏰', normal: '✅' };
+  const labels = { spam: 'Spam erkannt', reply: 'Antwort nötig', normal: 'Legitime Mail' };
+
+  card.className = 'result-card show ' + r.category;
+  badge.className = 'result-badge ' + r.category;
+  badge.innerHTML = icons[r.category] + ' ' + labels[r.category];
+  reason.textContent = '→ ' + (r.reason || '');
+  summary.textContent = r.summary || '';
+
+  // Actions
+  let btns = '';
+  if (r.category === 'spam') {
+    btns += `<button class="btn danger" onclick="moveToJunk()">🗑️ In Junk verschieben</button>`;
+  }
+  if (r.category === 'reply' && r.replyDraft) {
+    btns += `<button class="btn primary" onclick="showDraft('${escJs(r.replyDraft)}')">✍️ Entwurf anzeigen</button>`;
+  }
+  btns += `<button class="btn" onclick="replyInOutlook()">↩ In Outlook antworten</button>`;
+  actions.innerHTML = btns;
+
+  card.style.display = 'block';
+
+  document.getElementById('analyzeBtn').disabled = false;
+}
+
+function showDraft(draft) {
+  currentDraft = draft;
+  document.getElementById('draftText').textContent = draft;
+  document.getElementById('draftArea').classList.add('show');
+  document.getElementById('copySuccess').style.display = 'none';
+
+  // Add copy button if not exists
+  const actions = document.getElementById('actionRow');
+  if (!document.getElementById('copyBtn')) {
+    actions.innerHTML += `<button class="btn" id="copyBtn" onclick="copyDraft()">📋 Kopieren</button>`;
+  }
+}
+
+function copyDraft() {
+  navigator.clipboard.writeText(currentDraft).then(() => {
+    document.getElementById('copySuccess').style.display = 'block';
+    setTimeout(() => document.getElementById('copySuccess').style.display = 'none', 2500);
+  });
+}
+
+function moveToJunk() {
+  if (!currentItem) return;
+  currentItem.moveToAsync(Office.MailboxEnums.MoveToFolderType.Junk, function(result) {
+    if (result.status === Office.AsyncResultStatus.Succeeded) {
+      document.getElementById('resultCard').innerHTML = `
+        <div style="text-align:center; padding:16px; color: var(--success); font-family:var(--mono); font-size:12px;">
+          ✓ Mail wurde in den Junk-Ordner verschoben
+        </div>`;
+    } else {
+      alert('Verschieben fehlgeschlagen. Bitte manuell verschieben.');
+    }
+  });
+}
+
+function replyInOutlook() {
+  if (!currentItem) return;
+  currentItem.displayReplyForm('');
+}
+
+function escJs(str) {
+  return String(str).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\n/g,'\\n');
+}
+</script>
+</body>
+</html>
